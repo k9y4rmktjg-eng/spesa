@@ -4,7 +4,12 @@ on:
   schedule:
     # lunedì e giovedì alle 6:10 (ora italiana invernale = 5:10 UTC)
     - cron: "10 5 * * 1,4"
-  workflow_dispatch: {}   # pulsante "Run workflow" per lanciarlo a mano
+  workflow_dispatch:      # pulsante "Run workflow" per lanciarlo a mano
+    inputs:
+      pulizia:
+        description: "Fai anche la pulizia della cronologia (di solito la fa da solo il primo lunedì del mese)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -52,6 +57,28 @@ jobs:
             done
             exit 1
           fi
+
+      # Una volta al mese (primo lunedì) toglie dalla cronologia le pagine dei volantini e i dati vecchi,
+      # che occupano spazio e non servono più. La cronologia del codice (index.html, scraper...) resta intatta.
+      - name: Pulizia mensile della cronologia
+        if: success() && ((github.event_name == 'schedule' && github.event.schedule != '') || inputs.pulizia)
+        run: |
+          if [ "${{ inputs.pulizia }}" != "true" ] && { [ "$(date -u +%u)" != "1" ] || [ "$(date -u +%-d)" -gt 7 ]; }; then
+            echo "Non è il primo lunedì del mese: nessuna pulizia"; exit 0
+          fi
+          pip install -q git-filter-repo
+          git fetch -q --unshallow origin main || git fetch -q origin main
+          git reset -q --hard origin/main
+          prima=$(du -sm .git | cut -f1)
+          rm -rf /tmp/dati && cp -r data /tmp/dati
+          git filter-repo --force --invert-paths --path data/vol --path data/img --path data/offerte.json --path data/storico.json
+          rm -rf data/vol data/img && cp -r /tmp/dati/. data/
+          git add -A data
+          git commit -q -m "Dati e pagine dei volantini attuali (pulizia mensile della cronologia)"
+          git reflog expire --expire=now --all && git gc -q --prune=now
+          echo "Cronologia: da ${prima} MB a $(du -sm .git | cut -f1) MB"
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git push --force origin HEAD:main
 
       - name: Pubblica il sito aggiornato
         if: always()

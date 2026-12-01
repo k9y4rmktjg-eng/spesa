@@ -837,7 +837,8 @@ $("#sfOffL").onclick = e=>{
   const r=b.closest("[data-sfo]"); if(r){ const x=r.lastElementChild; x.outerHTML=bottoniSf(o); } };
 // tocco su un prodotto della pagina (aspetta un attimo per non confondersi col doppio tocco che ingrandisce)
 $("#sfPag").addEventListener("click", e=>{
-  const img=e.target.closest("img[data-pg]"); if(!img || !SF.inPag?.length) return;
+  // solo nei volantini con i prodotti toccabili (Carrefour, Conad): negli altri il tocco serve solo per ingrandire
+  const img=e.target.closest("img[data-pg]"); if(!img || !SF.tocco) return;
   clearTimeout(SF.tapT); const x=e.clientX, y=e.clientY;
   SF.tapT=setTimeout(()=>{
     const r=img.getBoundingClientRect(), pg=+img.dataset.pg, fx=(x-r.left)/r.width*100, fy=(y-r.top)/r.height*100;
@@ -850,7 +851,7 @@ $("#sfPag").addEventListener("click", e=>{
     Object.assign(z.style,{left:r.left+hit.box[0]/100*r.width+"px", top:r.top+hit.box[1]/100*r.height+"px", width:hit.box[2]/100*r.width+"px", height:hit.box[3]/100*r.height+"px"});
     document.body.appendChild(z); setTimeout(()=>z.remove(),1200);
     scegliSf(hit);
-  }, 280);
+  }, 340);
 });
 // su computer la manina compare sopra i prodotti toccabili
 $("#sfPag").addEventListener("mousemove", e=>{
@@ -869,7 +870,7 @@ function sfZoom(e, x, y){
 }
 $("#sfPag").addEventListener("touchend",e=>{
   if(e.touches.length) return; const t=Date.now();
-  if(t-sfTap<300){ clearTimeout(SF.tapT); const c=e.changedTouches[0]; sfZoom(e,c.clientX,c.clientY); e.preventDefault(); sfTap=0; } else sfTap=t;
+  if(t-sfTap<330){ clearTimeout(SF.tapT); const c=e.changedTouches[0]; sfZoom(e,c.clientX,c.clientY); e.preventDefault(); sfTap=0; } else sfTap=t;
 });
 $("#sfPag").addEventListener("dblclick",e=>{ clearTimeout(SF.tapT); sfZoom(e,e.clientX,e.clientY); });
 

@@ -8,10 +8,11 @@ async (cfg) => {
   const assoluto = u => !u ? "" : u.startsWith("http") ? u : "https://www.carrefour.it" + (u.startsWith("/") ? "" : "/") + u;
 
   // 1) le schede dei volantini nella pagina del negozio
-  const pagina = dom(await (await fetch(location.pathname)).text());
-  const storePath = location.pathname.replace(/\/$/, "");
-  const schede = [], visti = new Set();
-  for (const a of pagina.querySelectorAll(".card a[href]")) {
+  // (se le schede arrivano già da fuori, si salta l'elenco: serve quando la pagina aperta è quella delle offerte)
+  const pagina = cfg.schede ? null : dom(await (await fetch(location.pathname)).text());
+  const storePath = cfg.storePath || location.pathname.replace(/\/$/, "");
+  const schede = cfg.schede ? cfg.schede.slice() : [], visti = new Set();
+  for (const a of pagina ? pagina.querySelectorAll(".card a[href]") : []) {
     const m = a.getAttribute("href").match(/\/(\d{4,})$/);
     if (!m || visti.has(m[1])) continue;
     visti.add(m[1]);
@@ -21,7 +22,7 @@ async (cfg) => {
   }
 
   // 2) per ogni volantino: pagine da sfogliare + elenco prodotti (solo i volantini principali lo hanno)
-  let storeId = (pagina.documentElement.innerHTML.match(/storeId=([A-Z0-9]+)/) || [])[1] || "";
+  let storeId = cfg.storeId || (pagina.documentElement.innerHTML.match(/storeId=([A-Z0-9]+)/) || [])[1] || "";
   const volantini = [];
   for (const s of schede) {
     const v = { ...s, pagine: [], offerte: [] };
@@ -44,8 +45,15 @@ async (cfg) => {
       });
     } catch (e) { v.errPagine = String(e); }
     try {
-      const l = dom(await (await fetch(`${storePath}/x/${s.id}?label=all`)).text());
+      // se la pagina aperta è già quella delle offerte di questo volantino, si legge direttamente
+      let l = document, stato = "pagina aperta";
+      if (!location.pathname.includes(`/x/${s.id}`)) {
+        const r = await fetch(`${storePath}/x/${s.id}?label=all`);
+        stato = r.status;
+        l = dom(await r.text());
+      }
       const fs = l.querySelector('[data-component="flyerSearchComponent"]');
+      if (!fs) v.errOfferte = `elenco prodotti assente (${stato}, "${testo(l.querySelector("title")).slice(0, 60)}")`;
       if (fs) {
         const g = dom(await (await fetch(fs.dataset.optionAction + "&start=0&sz=2000", { headers: H })).text());
         for (const tile of g.querySelectorAll(".flyer-tile")) {

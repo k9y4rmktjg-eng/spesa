@@ -810,6 +810,26 @@ def _carrefour_dati(ctx, n):
                 page.wait_for_timeout(3000)
             except Exception:
                 pass
+        # ultima strada: aprire davvero la pagina delle offerte di ogni volantino (come farebbe una persona)
+        vv = dati.get("volantini", [])
+        if vv and not any(v.get("offerte") for v in vv):
+            base_url = n["volantino"].rstrip("/")
+            store_path = re.sub(r"^https?://[^/]+", "", base_url)
+            for v in vv:
+                try:
+                    page.goto(f"{base_url}/x/{v['id']}?label=all", wait_until="domcontentloaded", timeout=90000)
+                    for _ in range(20):
+                        if page.query_selector('[data-component="flyerSearchComponent"]'):
+                            break
+                        page.wait_for_timeout(1500)
+                    r = page.evaluate(js, {"escludi": ".^", "storeId": dati.get("storeId", ""), "storePath": store_path,
+                                           "schede": [{k: v.get(k) for k in ("id", "titolo", "validita", "url")}]})
+                    nuove = (r.get("volantini") or [{}])[0].get("offerte") or []
+                    v["offerte"] = nuove
+                    log(f"   {v['titolo']}: {len(nuove)} offerte lette aprendo la pagina delle offerte"
+                        + (f" ({r['volantini'][0].get('errOfferte')})" if not nuove and r.get("volantini") else ""))
+                except Exception as e:
+                    log(f"   {v.get('titolo')}: pagina delle offerte non letta ({e})")
     finally:
         page.close()
     _CARREFOUR[n["id"]] = dati

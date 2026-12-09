@@ -795,7 +795,21 @@ def _carrefour_dati(ctx, n):
         rifiuta_cookie(page)
         js = (ROOT / "scraper" / "carrefour.js").read_text(encoding="utf-8")
         js = "\n".join(r for r in js.splitlines() if not r.lstrip().startswith("//"))
-        dati = page.evaluate(js, {"escludi": n.get("escludi_titoli", "catalogo|payback|punti")})
+        # anche dopo aver passato il controllo, a volte le richieste delle offerte vengono respinte:
+        # se arrivano volantini senza nessuna offerta si aspetta e si riprova (fino a 3 volte)
+        for giro in range(3):
+            dati = page.evaluate(js, {"escludi": n.get("escludi_titoli", "catalogo|payback|punti")})
+            vv = dati.get("volantini", [])
+            if not vv or any(v.get("offerte") for v in vv):
+                break
+            errori = "; ".join(sorted({str(v.get("errOfferte") or v.get("errPagine") or "nessuna offerta")[:80] for v in vv}))
+            log(f"   giro {giro + 1}: {len(vv)} volantini ma 0 offerte ({errori}), riprovo tra 20 secondi")
+            page.wait_for_timeout(20000)
+            try:
+                page.reload(wait_until="domcontentloaded", timeout=90000)
+                page.wait_for_timeout(3000)
+            except Exception:
+                pass
     finally:
         page.close()
     _CARREFOUR[n["id"]] = dati

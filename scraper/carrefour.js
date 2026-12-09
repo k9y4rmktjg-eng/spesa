@@ -55,7 +55,10 @@ async (cfg) => {
       const fs = l.querySelector('[data-component="flyerSearchComponent"]');
       if (!fs) v.errOfferte = `elenco prodotti assente (${stato}, "${testo(l.querySelector("title")).slice(0, 60)}")`;
       if (fs) {
-        const g = dom(await (await fetch(fs.dataset.optionAction + "&start=0&sz=2000", { headers: H })).text());
+        const rr = await fetch(fs.dataset.optionAction + "&start=0&sz=2000", { headers: H });
+        const tt = await rr.text();
+        const g = dom(tt);
+        if (!g.querySelector(".flyer-tile")) v.errOfferte = `elenco vuoto (${rr.status}, ${tt.length} caratteri: ${tt.replace(/\s+/g, " ").slice(0, 160)})`;
         for (const tile of g.querySelectorAll(".flyer-tile")) {
           let j = {};
           try { j = JSON.parse(tile.dataset.productJson || "{}"); } catch {}

@@ -52,7 +52,8 @@
       "colore": "#1A8BD6",
       "negozio": "Carrefour Iper, Shopville Gran Reno, Via Marilyn Monroe 2, Casalecchio di Reno",
       "volantino": "https://www.carrefour.it/volantino/ipermercato-carrefour-iper-casalecchio-di-reno-via-m-monroe-n2-9/0729",
-      "escludi_titoli": "catalogo|payback|punti"
+      "escludi_titoli": "catalogo|payback|punti",
+      "solo_volantino": true
     }
   ]
 }

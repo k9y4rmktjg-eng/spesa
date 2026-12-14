@@ -44,7 +44,7 @@ async (cfg) => {
         });
       });
     } catch (e) { v.errPagine = String(e); }
-    try {
+    if (!cfg.senzaOfferte) try {
       // se la pagina aperta è già quella delle offerte di questo volantino, si legge direttamente
       let l = document, stato = "pagina aperta";
       if (!location.pathname.includes(`/x/${s.id}`)) {

@@ -798,9 +798,10 @@ def _carrefour_dati(ctx, n):
         # anche dopo aver passato il controllo, a volte le richieste delle offerte vengono respinte:
         # se arrivano volantini senza nessuna offerta si aspetta e si riprova (fino a 3 volte)
         for giro in range(3):
-            dati = page.evaluate(js, {"escludi": n.get("escludi_titoli", "catalogo|payback|punti")})
+            dati = page.evaluate(js, {"escludi": n.get("escludi_titoli", "catalogo|payback|punti"),
+                                      "senzaOfferte": bool(n.get("solo_volantino"))})
             vv = dati.get("volantini", [])
-            if not vv or any(v.get("offerte") for v in vv):
+            if not vv or n.get("solo_volantino") or any(v.get("offerte") for v in vv):
                 break
             errori = "; ".join(sorted({str(v.get("errOfferte") or v.get("errPagine") or "nessuna offerta")[:80] for v in vv}))
             log(f"   giro {giro + 1}: {len(vv)} volantini ma 0 offerte ({errori}), riprovo tra 20 secondi")
@@ -812,7 +813,7 @@ def _carrefour_dati(ctx, n):
                 pass
         # ultima strada: aprire davvero la pagina delle offerte di ogni volantino (come farebbe una persona)
         vv = dati.get("volantini", [])
-        if vv and not any(v.get("offerte") for v in vv):
+        if vv and not n.get("solo_volantino") and not any(v.get("offerte") for v in vv):
             base_url = n["volantino"].rstrip("/")
             store_path = re.sub(r"^https?://[^/]+", "", base_url)
             for v in vv:
@@ -1008,6 +1009,10 @@ def aggiorna_storico(offerte, oggi):
     log(f"Storico prezzi: {len(st)} prodotti, {nuovi} prezzi nuovi")
 
 
+class _SoloVolantino(Exception):
+    pass
+
+
 def main():
     precedente = {}
     if OUT.exists():
@@ -1037,12 +1042,19 @@ def main():
             stato = {"id": n["id"], "nome": n["nome"], "colore": n.get("colore"),
                      "volantino": n.get("volantino"), "negozio": n.get("negozio", "")}
             try:
+                if n.get("solo_volantino"):
+                    # negozio solo da sfogliare: le offerte non si scaricano (es. Carrefour blocca i server di GitHub)
+                    stato.update(ok=True, n=0, aggiornato=ora, messaggio="", solo_volantino=True)
+                    log("  solo volantino: offerte non scaricate")
+                    raise _SoloVolantino()
                 off = FUNZIONI[n["tipo"]](ctx, n)
                 if len(off) < MIN_OFFERTE:
                     raise RuntimeError(f"trovate solo {len(off)} offerte: il sito potrebbe essere cambiato")
                 risultato += off
                 stato.update(ok=True, n=len(off), aggiornato=ora, messaggio="")
                 log(f"  OK {len(off)} offerte in {time.time() - t0:.0f}s")
+            except _SoloVolantino:
+                pass
             except Exception as e:
                 traceback.print_exc()
                 tenute = [o for o in vecchie if o["negozio"] == n["id"]]

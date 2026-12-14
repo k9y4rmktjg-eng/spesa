@@ -85,5 +85,17 @@ async (cfg) => {
     } catch (e) { v.errOfferte = String(e); }
     volantini.push(v);
   }
-  return { storeId, volantini };
+  // modalità "solo volantino": una sola prova leggera per capire se l'elenco prodotti è di nuovo accessibile
+  let sonda = null;
+  if (cfg.senzaOfferte && schede.length) {
+    try {
+      const l = dom(await (await fetch(`${storePath}/x/${schede[0].id}?label=all`)).text());
+      const fs = l.querySelector('[data-component="flyerSearchComponent"]');
+      if (fs) {
+        const r = await fetch(fs.dataset.optionAction + "&start=0&sz=5", { headers: H });
+        sonda = { stato: r.status, prodotti: dom(await r.text()).querySelectorAll(".flyer-tile").length };
+      } else sonda = { stato: "senza elenco", prodotti: 0 };
+    } catch (e) { sonda = { stato: String(e), prodotti: 0 }; }
+  }
+  return { storeId, volantini, sonda };
 }

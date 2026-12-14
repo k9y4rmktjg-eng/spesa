@@ -1043,10 +1043,22 @@ def main():
                      "volantino": n.get("volantino"), "negozio": n.get("negozio", "")}
             try:
                 if n.get("solo_volantino"):
-                    # negozio solo da sfogliare: le offerte non si scaricano (es. Carrefour blocca i server di GitHub)
-                    stato.update(ok=True, n=0, aggiornato=ora, messaggio="", solo_volantino=True)
-                    log("  solo volantino: offerte non scaricate")
-                    raise _SoloVolantino()
+                    # negozio solo da sfogliare: le offerte non si scaricano (es. Carrefour blocca i server di GitHub).
+                    # A ogni giro però si fa una prova leggera: se il blocco è sparito, le offerte tornano da sole.
+                    sonda = None
+                    try:
+                        sonda = _carrefour_dati(ctx, n).get("sonda") if n["tipo"] == "carrefour" else None
+                    except Exception as e:
+                        log(f"  prova di sblocco non riuscita: {e}")
+                    stato["sonda"] = sonda
+                    if sonda and sonda.get("stato") == 200 and sonda.get("prodotti"):
+                        log(f"  BLOCCO SPARITO ({sonda}): riscarico le offerte")
+                        _CARREFOUR.pop(n["id"], None)
+                        n = {**n, "solo_volantino": False}
+                    else:
+                        stato.update(ok=True, n=0, aggiornato=ora, messaggio="", solo_volantino=True)
+                        log(f"  solo volantino: offerte non scaricate (prova di sblocco: {sonda})")
+                        raise _SoloVolantino()
                 off = FUNZIONI[n["tipo"]](ctx, n)
                 if len(off) < MIN_OFFERTE:
                     raise RuntimeError(f"trovate solo {len(off)} offerte: il sito potrebbe essere cambiato")

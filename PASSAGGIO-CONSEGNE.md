@@ -102,6 +102,12 @@ Aggiornato al 14/11/2026.
 
 ---
 
+## 5b. Carrefour solo da sfogliare (dal 14/12/2026)
+
+- Da dicembre 2026 il sito Carrefour risponde 403 alle richieste dell'elenco prodotti dai server di GitHub (le pagine del volantino invece passano).
+- In `scraper/negozi.json` Carrefour ha `"solo_volantino": true`: si scaricano solo le pagine, nessuna offerta, nessun avviso nell'app.
+- Per riattivare le offerte: togliere `solo_volantino` (se Carrefour sblocca) oppure scaricarle da una connessione di casa (es. NAS).
+
 ## 6. Storico prezzi (in raccolta dal 14/11/2026)
 
 - `aggiorna_storico()` in `scrape.py`, chiamata a fine run. Se fallisce non blocca nulla.

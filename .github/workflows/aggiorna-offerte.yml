@@ -4,6 +4,10 @@ on:
   schedule:
     # lunedì e giovedì alle 6:10 (ora italiana invernale = 5:10 UTC)
     - cron: "10 5 * * 1,4"
+    # orari di riserva: GitHub a volte fa partire quelli programmati con ore di ritardo.
+    # Se le offerte sono già state aggiornate oggi, questi giri si fermano subito.
+    - cron: "41 8 * * 1,4"
+    - cron: "23 12 * * 1,4"
   workflow_dispatch:      # pulsante "Run workflow" per lanciarlo a mano
     inputs:
       pulizia:
@@ -28,20 +32,30 @@ jobs:
         with:
           ref: main   # sempre l'ultima versione, anche con "Re-run jobs"
 
+      - name: Controlla se oggi è già stato aggiornato
+        id: gia
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(python3 -c "import json;print(json.load(open('data/offerte.json'))['aggiornato'][:10])")" = "$(date -u +%F)" ]; then
+            echo "Offerte già aggiornate oggi: niente da fare"; echo "salta=1" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-python@v5
+        if: steps.gia.outputs.salta != '1'
         with:
           python-version: "3.12"
 
       - name: Installa strumenti
+        if: steps.gia.outputs.salta != '1'
         run: |
           pip install -r scraper/requirements.txt
           python -m playwright install --with-deps chromium
 
       - name: Scarica le offerte
+        if: steps.gia.outputs.salta != '1'
         run: python scraper/scrape.py
 
       - name: Salva le offerte nel repository
-        if: always()
+        if: always() && steps.gia.outputs.salta != '1'
         run: |
           git config user.name "aggiorna-offerte"
           git config user.email "actions@users.noreply.github.com"
@@ -61,7 +75,7 @@ jobs:
       # Una volta al mese (primo lunedì) toglie dalla cronologia le pagine dei volantini e i dati vecchi,
       # che occupano spazio e non servono più. La cronologia del codice (index.html, scraper...) resta intatta.
       - name: Pulizia mensile della cronologia
-        if: success() && ((github.event_name == 'schedule' && github.event.schedule != '') || inputs.pulizia)
+        if: success() && steps.gia.outputs.salta != '1' && (github.event_name == 'schedule' || inputs.pulizia)
         run: |
           if [ "${{ inputs.pulizia }}" != "true" ] && { [ "$(date -u +%u)" != "1" ] || [ "$(date -u +%-d)" -gt 7 ]; }; then
             echo "Non è il primo lunedì del mese: nessuna pulizia"; exit 0
@@ -81,7 +95,7 @@ jobs:
           git push --force origin HEAD:main
 
       - name: Pubblica il sito aggiornato
-        if: always()
+        if: always() && steps.gia.outputs.salta != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pubblicazione già in corso"

@@ -552,7 +552,9 @@ function logo(id,size){ const n=NEG[id]||NEG.altro; return `<span class="logo" s
 function disegnaChipNegozi(){
   const cnt = id => offerteFiltrate(id,"tutte").nome.length;
   if(filtro.neg==="pref" && !PREF.length) filtro.neg="tutti";
-  const ids = ["tutti",...(PREF.length?["pref"]:[]),...Object.keys(NEG).filter(k=>k!=="altro")];
+  // solo i negozi attivi (quelli presenti nei dati scaricati)
+  const attivi = new Set((DATI.negozi||[]).map(n=>n.id));
+  const ids = ["tutti",...(PREF.length?["pref"]:[]),...Object.keys(NEG).filter(k=>k!=="altro" && attivi.has(k))];
   $("#chipNegozi").innerHTML = ids.map(id=>`<button class="chip ${filtro.neg===id?"on":""}" data-neg="${id}">${id==="tutti"?"Tutti":id==="pref"?"⭐ Preferiti":logo(id)+NEG[id].nome}<span class="n">${cnt(id)}</span></button>`).join("");
   const base = offerteFiltrate(filtro.neg,"tutte").nome;
   const cats = {}; base.forEach(o=>{const c=o.categoria||"Altro"; cats[c]=(cats[c]||0)+1;});
@@ -646,8 +648,8 @@ function volantiniDi(n){
   const sfogliabili = diretti.filter(v=>v.pagine?.length);
   if(sfogliabili.length) return sfogliabili.map(v=>({...v, n: v.n || DATI.offerte.filter(o=>o.negozio===n.id && o.link===v.url).length}))
     .sort((a,b)=>((b.n>0)-(a.n>0)) || (a.dal||"").localeCompare(b.dal||""));  // prima i volantini con offerte, poi gli speciali
-  if(diretti.length) return diretti.map(v=>({...v, n: v.n || DATI.offerte.filter(o=>o.negozio===n.id && o.link===v.url).length}))
-    .sort((a,b)=>(a.dal||"").localeCompare(b.dal||""));
+  // niente volantini da sfogliare (es. sito che blocca lo scaricamento): il riquadro non si mostra
+  return [];
   const per = {};
   for(const o of DATI.offerte) if(o.negozio===n.id){
     const link = o.link && !/\/p\//.test(o.link) ? o.link : n.volantino;

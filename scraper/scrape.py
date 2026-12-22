@@ -1029,6 +1029,9 @@ def main():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--disable-blink-features=AutomationControlled"])
         for n in CFG["negozi"]:
+            if n.get("attivo") is False:   # negozio disattivato (es. sito che blocca lo scaricamento): sparisce dall'app
+                log(f"== {n['nome']}: disattivato, saltato")
+                continue
             if solo and n["id"] not in solo:
                 risultato += [o for o in vecchie if o["negozio"] == n["id"]]
                 stati.append(stati_vecchi.get(n["id"], {"id": n["id"]}))

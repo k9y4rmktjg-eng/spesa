@@ -9,7 +9,8 @@ async (cfg) => {
 
   // 1) le schede dei volantini nella pagina del negozio
   // (se le schede arrivano già da fuori, si salta l'elenco: serve quando la pagina aperta è quella delle offerte)
-  const pagina = cfg.schede ? null : dom(await (await fetch(location.pathname)).text());
+  // prima la pagina già aperta (ha superato il controllo anti-robot); solo se non ha le schede la si riscarica
+  const pagina = cfg.schede ? null : document.querySelector(".card a[href]") ? document : dom(await (await fetch(location.pathname)).text());
   const storePath = cfg.storePath || location.pathname.replace(/\/$/, "");
   const schede = cfg.schede ? cfg.schede.slice() : [], visti = new Set();
   for (const a of pagina ? pagina.querySelectorAll(".card a[href]") : []) {

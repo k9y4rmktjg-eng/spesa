@@ -102,11 +102,16 @@ Aggiornato al 14/11/2026.
 
 ---
 
-## 5b. Carrefour solo da sfogliare (dal 14/12/2026)
+## 5b. Carrefour disattivato (dal 22/12/2026)
 
-- Da dicembre 2026 il sito Carrefour risponde 403 alle richieste dell'elenco prodotti dai server di GitHub (le pagine del volantino invece passano).
-- In `scraper/negozi.json` Carrefour ha `"solo_volantino": true`: si scaricano solo le pagine, nessuna offerta, nessun avviso nell'app.
-- Per riattivare le offerte: togliere `solo_volantino` (se Carrefour sblocca) oppure scaricarle da una connessione di casa (es. NAS).
+- Da dicembre 2026 il sito Carrefour blocca dai server di GitHub prima l'elenco prodotti, poi anche le pagine dei volantini (errore 403).
+- In `scraper/negozi.json` Carrefour ha `"attivo": false`: lo scraper lo salta e nell'app non compare (né riquadro, né filtro, né offerte).
+- Regola generale dell'app: un negozio senza volantini sfogliabili non mostra il riquadro.
+- Per riattivarlo: togliere `"attivo": false` e lanciare *Run workflow*; se il blocco c'è ancora, nei registri si vede subito.
+
+## 5c. Orari degli aggiornamenti
+
+- Lunedì e giovedì alle 6:10, con due orari di riserva (9:41 e 13:23): se le offerte sono già state aggiornate quel giorno, i giri di riserva si fermano subito.
 
 ## 6. Storico prezzi (in raccolta dal 14/11/2026)
 
